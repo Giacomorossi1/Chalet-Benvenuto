@@ -989,23 +989,15 @@ const pianoW = m => m.piano==='Comune' ? 'PT+PB' : m.piano;
 function testoReport(s){
   const [da,a]=stagioneRange(s), nm=stagioneNome(s);
   const list=S.movs.filter(m=>m.tipo==='Entrata' && m.data && m.data>=da && m.data<=a).sort(byDate);
-  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`, `_${nm.periodo}_`];
+  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`];
   if(!list.length){ L.push('', 'Nessuna prenotazione in questo periodo.'); return {testo:L.join('\n'), n:0}; }
   let mese='';
   for(const m of list){
     const mk=m.data.slice(0,7);
     if(mk!==mese){ mese=mk; L.push('', `*${cap(MESI_L[+mk.slice(5,7)-1].toUpperCase())} ${mk.slice(0,4)}*`); }
     const priv=m.canale==='Uso privato', n=notti(m);
-    L.push(`• ${m.descrizione||'Ospite'} · ${dateSogg(m)}${n?` (${n} ${n===1?'notte':'notti'})`:''} · ${pianoW(m)} · ${priv?'uso privato':eurW(m.importo)}`);
+    L.push(`• ${dateSogg(m)}${n?` (${n} ${n===1?'notte':'notti'})`:''} · ${pianoW(m)} · ${m.descrizione||'Ospite'} · ${priv?'uso privato':eurW(m.importo)}`);
   }
-  const aff=list.filter(m=>m.canale!=='Uso privato'), priv=list.filter(m=>m.canale==='Uso privato');
-  const tot=aff.reduce((x,m)=>x+(+m.importo||0),0), nt=f=>aff.filter(f).reduce((x,m)=>x+(+m.importo||0),0);
-  const notT=aff.reduce((x,m)=>x+notti(m),0), notP=priv.reduce((x,m)=>x+notti(m),0);
-  L.push('', `*Totale incasso netto: ${eurW(tot)}*`);
-  const parti=[['PT',nt(m=>m.piano==='PT')],['PB',nt(m=>m.piano==='PB')],['PT+PB',nt(m=>m.piano==='Comune')]].filter(p=>p[1]);
-  if(parti.length>1) L.push(parti.map(p=>`${p[0]} ${eurW(p[1])}`).join(' · '));
-  L.push(`${aff.length} ${aff.length===1?'affitto':'affitti'}${notT?` (${notT} notti)`:''}${priv.length?` · ${priv.length} uso privato${notP?` (${notP} notti)`:''}`:''}`);
-  L.push('_Incassi al netto delle pulizie. PT = Piano Terra, PB = Piano Balconi_');
   return {testo:L.join('\n'), n:list.length};
 }
 function openReport(){
