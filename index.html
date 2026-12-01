@@ -989,7 +989,7 @@ const pianoW = m => m.piano==='Comune' ? 'PT+PB' : m.piano;
 function testoReport(s){
   const [da,a]=stagioneRange(s), nm=stagioneNome(s);
   const list=S.movs.filter(m=>m.tipo==='Entrata' && m.data && m.data>=da && m.data<=a).sort(byDate);
-  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`];
+  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`, `_Aggiornato al ${fmtD(today())}_`];
   if(!list.length){ L.push('', 'Nessuna prenotazione in questo periodo.'); return {testo:L.join('\n'), n:0}; }
   let mese='';
   for(const m of list){
