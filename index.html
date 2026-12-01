@@ -599,6 +599,7 @@ function renderAffitti(e,r){
       <div class="legend"><span><i style="background:var(--pt)"></i>Piano Terra (riga sopra)</span><span><i style="background:var(--pb)"></i>Piano Balconi (riga sotto)</span><span><i class="bar PT priv" style="display:inline-block;width:14px;height:10px"></i>uso privato</span></div>
     </div>
     <button class="btn primary big2" id="addAff">+ Nuova prenotazione</button>
+    <button class="btn big2" id="shareRep">Condividi elenco su WhatsApp</button>
     </div><div class="col colB">
     <div class="card"><div class="sectionhead"><h2>Prossime prenotazioni</h2>${totOsp?`<span class="mid num" style="font-size:1.05rem;color:var(--wood)">da incassare ${eur(totOsp)}</span>`:''}</div>
       ${r.caparre||totOsp?`<div class="sub num" style="margin-bottom:6px">${r.caparre?`Caparre già ricevute ${eur(r.caparre)}`:''}${r.caparre&&totOsp?' · ':''}${totOsp?`gli ospiti devono ancora ${eur(totOsp)} (pulizie comprese)`:''}</div>`:''}
@@ -609,7 +610,7 @@ function renderAffitti(e,r){
       <div class="list">${r.fut.slice().sort(byDate).map(m=>rowAffitto(m,null)).join('')}</div></div>`:''}
     <div class="card"><div class="sectionhead"><h2>Soggiorni passati</h2><span class="sub">${passati.length}</span></div>
       <div class="list">${passati.length?passati.map(m=>rowAffitto(m,e)).join(''):'<div class="empty">Ancora nessuno.</div>'}</div></div></div></div>`;
-  $('#addAff').onclick=()=>openForm(null,'Entrata');
+  $('#addAff').onclick=()=>openForm(null,'Entrata'); $('#shareRep').onclick=openReport;
   $('#calPrev').onclick=()=>{ S.calM = mo===0?[y-1,11]:[y,mo-1]; render(); };
   $('#calNext').onclick=()=>{ S.calM = mo===11?[y+1,0]:[y,mo+1]; render(); };
   swipe($('#v-affitti .cal'), ()=>$('#calNext').click(), ()=>$('#calPrev').click());
@@ -967,6 +968,88 @@ function openForm(m, tipo, preset){
   document.addEventListener('keydown',onKey);
   draw(); sh.hidden=false; document.body.classList.add('noscroll');
   setTimeout(()=>{ const f = d.tipo==='Entrata' ? $('#f-desc') : $('#f-imp'); if(f && isNew) f.focus(); },60);
+}
+
+/* ---------- report prenotazioni per WhatsApp (6 mesi invernali / 6 mesi estivi) ---------- */
+/* Inverno: ottobre → marzo. Estate: aprile → settembre (scelta di Giacomo, 1/12/2026). Conta il giorno di arrivo. */
+const INV_DA = 9;   // mese di inizio dell'inverno (0 = gennaio, 9 = ottobre); l'estate comincia 6 mesi dopo (aprile)
+function stagioneDi(ds){ const y=+ds.slice(0,4), mo=+ds.slice(5,7)-1, inv=(mo-INV_DA+12)%12<6;
+  return inv ? {id:`I${mo>=INV_DA?y:y-1}`, inv:true, y:mo>=INV_DA?y:y-1} : {id:`E${y}`, inv:false, y}; }
+function stagioneRange(s){ const da = s.inv ? new Date(s.y,INV_DA,1) : new Date(s.y,INV_DA-6,1); const a=new Date(da.getFullYear(),da.getMonth()+6,0); return [iso(da), iso(a)]; }
+function stagioneNome(s){ const [da,a]=stagioneRange(s);
+  const per=`${MESI_L[+da.slice(5,7)-1]}${da.slice(0,4)!==a.slice(0,4)?' '+da.slice(0,4):''} – ${MESI_L[+a.slice(5,7)-1]} ${a.slice(0,4)}`;
+  return { titolo: s.inv ? `Inverno ${s.y}/${String(s.y+1).slice(2)}` : `Estate ${s.y}`, periodo: per }; }
+/* 2.290 € anche sotto i 10.000 (Intl non mette il punto delle migliaia a 4 cifre) */
+const eurW = n => { const v=r2(+n||0), [i,d]=Math.abs(v).toFixed(2).split('.'); return `${v<0?'−':''}${i.replace(/\B(?=(\d{3})+(?!\d))/g,'.')}${d==='00'?'':','+d} €`; };
+function dateSogg(m){ const a=m.data, b=m.dataFine;
+  if(!b) return `${+a.slice(8,10)} ${MESI[+a.slice(5,7)-1]}`;
+  if(a.slice(0,7)===b.slice(0,7)) return `${+a.slice(8,10)}–${+b.slice(8,10)} ${MESI[+a.slice(5,7)-1]}`;
+  return `${+a.slice(8,10)} ${MESI[+a.slice(5,7)-1]} – ${+b.slice(8,10)} ${MESI[+b.slice(5,7)-1]}`; }
+const pianoW = m => m.piano==='Comune' ? 'PT+PB' : m.piano;
+function testoReport(s){
+  const [da,a]=stagioneRange(s), nm=stagioneNome(s);
+  const list=S.movs.filter(m=>m.tipo==='Entrata' && m.data && m.data>=da && m.data<=a).sort(byDate);
+  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`, `_${nm.periodo}_`];
+  if(!list.length){ L.push('', 'Nessuna prenotazione in questo periodo.'); return {testo:L.join('\n'), n:0}; }
+  let mese='';
+  for(const m of list){
+    const mk=m.data.slice(0,7);
+    if(mk!==mese){ mese=mk; L.push('', `*${cap(MESI_L[+mk.slice(5,7)-1].toUpperCase())} ${mk.slice(0,4)}*`); }
+    const priv=m.canale==='Uso privato', n=notti(m);
+    L.push(`• ${m.descrizione||'Ospite'} · ${dateSogg(m)}${n?` (${n} ${n===1?'notte':'notti'})`:''} · ${pianoW(m)} · ${priv?'uso privato':eurW(m.importo)}`);
+  }
+  const aff=list.filter(m=>m.canale!=='Uso privato'), priv=list.filter(m=>m.canale==='Uso privato');
+  const tot=aff.reduce((x,m)=>x+(+m.importo||0),0), nt=f=>aff.filter(f).reduce((x,m)=>x+(+m.importo||0),0);
+  const notT=aff.reduce((x,m)=>x+notti(m),0), notP=priv.reduce((x,m)=>x+notti(m),0);
+  L.push('', `*Totale incasso netto: ${eurW(tot)}*`);
+  const parti=[['PT',nt(m=>m.piano==='PT')],['PB',nt(m=>m.piano==='PB')],['PT+PB',nt(m=>m.piano==='Comune')]].filter(p=>p[1]);
+  if(parti.length>1) L.push(parti.map(p=>`${p[0]} ${eurW(p[1])}`).join(' · '));
+  L.push(`${aff.length} ${aff.length===1?'affitto':'affitti'}${notT?` (${notT} notti)`:''}${priv.length?` · ${priv.length} uso privato${notP?` (${notP} notti)`:''}`:''}`);
+  L.push('_Incassi al netto delle pulizie. PT = Piano Terra, PB = Piano Balconi_');
+  return {testo:L.join('\n'), n:list.length};
+}
+function openReport(){
+  const sh=$('#sheet');
+  const ora=stagioneDi(today());
+  const ids=new Set([ora.id]); S.movs.forEach(m=>{ if(m.tipo==='Entrata'&&m.data) ids.add(stagioneDi(m.data).id); });
+  /* stagione da id: I2026 / E2027 */
+  const sDa = id => ({id, inv:id[0]==='I', y:+id.slice(1)});
+  const ordine = id => +id.slice(1)*2 + (id[0]==='I'?1:0);
+  const tutte=[...ids].sort((p,q)=>ordine(q)-ordine(p));
+  let sel = (()=>{ try{ const v=localStorage.getItem('chalet-rep'); if(v && ids.has(v)) return v; }catch(_){} return ora.id; })();
+  const close=()=>{ sh.hidden=true; sh.innerHTML=''; document.body.classList.remove('noscroll'); document.removeEventListener('keydown',onKey); };
+  const onKey=ev=>{ if(ev.key==='Escape') close(); };
+  let first=true;
+  const draw=()=>{
+    const s=sDa(sel), rep=testoReport(s);
+    sh.innerHTML = `<div class="panel${first?' anim':''}" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+      <div class="sectionhead"><h2 id="rTitle" style="font-size:1.2rem">Condividi prenotazioni</h2><button class="btn small" id="rClose">Chiudi</button></div>
+      <div class="seg" role="group" aria-label="Stagione"><button id="rInv" aria-pressed="${s.inv}">❄️ Inverno</button><button id="rEst" aria-pressed="${!s.inv}">☀️ Estate</button></div>
+      <label class="field"><span>Periodo</span><select id="rSel">${tutte.filter(id=>id[0]===sel[0]).map(id=>{ const n=stagioneNome(sDa(id)); const [da,a]=stagioneRange(sDa(id)); return `<option value="${id}"${id===sel?' selected':''}>${esc(n.titolo)} (${MESI[+da.slice(5,7)-1]}–${MESI[+a.slice(5,7)-1]})</option>`; }).join('')}</select></label>
+      <label class="field"><span>Messaggio (puoi modificarlo prima di inviarlo)</span><textarea id="rTxt" rows="14" style="font-size:14px;line-height:1.45">${esc(rep.testo)}</textarea></label>
+      <div class="actions"><button class="btn primary" id="rCopy">Copia testo</button><a class="btn primary" id="rWa" href="#" target="_blank" rel="noopener">Apri WhatsApp</a></div>
+      ${navigator.share?'<button class="btn" id="rShare">Condividi con altre app…</button>':''}
+    </div>`;
+    first=false;
+    const txt=()=>$('#rTxt').value;
+    const upWa=()=>{ $('#rWa').href='https://wa.me/?text='+encodeURIComponent(txt()); };
+    upWa(); $('#rTxt').oninput=upWa;
+    const pick=id=>{ sel=id; try{ localStorage.setItem('chalet-rep',id); }catch(_){} draw(); };
+    /* passando da inverno a estate prende la stagione più vicina dell'altro tipo */
+    const switchTo=inv=>{ if(s.inv===inv) return; const c=tutte.filter(id=>(id[0]==='I')===inv);
+      const near=c.slice().sort((p,q)=>Math.abs(ordine(p)-ordine(sel))-Math.abs(ordine(q)-ordine(sel)) || ordine(q)-ordine(p))[0];
+      pick(near || (inv ? 'I'+s.y : 'E'+(s.y+1))); };
+    $('#rInv').onclick=()=>switchTo(true); $('#rEst').onclick=()=>switchTo(false);
+    $('#rSel').onchange=ev=>pick(ev.target.value);
+    $('#rClose').onclick=close;
+    $('#rCopy').onclick=async()=>{ const t=txt();
+      try{ await navigator.clipboard.writeText(t); toast('Testo copiato: incollalo su WhatsApp'); }
+      catch(_){ const ta=$('#rTxt'); ta.focus(); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(__){} toast(ok?'Testo copiato':'Seleziona il testo e copialo a mano'); } };
+    const shb=$('#rShare'); if(shb) shb.onclick=async()=>{ try{ await navigator.share({text:txt()}); }catch(_){} };
+  };
+  sh.onclick=ev=>{ if(ev.target===sh) close(); };
+  document.addEventListener('keydown',onKey);
+  draw(); sh.hidden=false; document.body.classList.add('noscroll');
 }
 
 /* ---------- export Excel ---------- */
