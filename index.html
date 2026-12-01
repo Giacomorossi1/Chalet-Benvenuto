@@ -971,8 +971,8 @@ function openForm(m, tipo, preset){
 }
 
 /* ---------- report prenotazioni per WhatsApp (6 mesi invernali / 6 mesi estivi) ---------- */
-/* Inverno: novembre → aprile (stagione sci + Natale). Estate: maggio → ottobre. Conta il giorno di arrivo. */
-const INV_DA = 10;   // mese di inizio dell'inverno (0 = gennaio, 10 = novembre); l'estate comincia 6 mesi dopo
+/* Inverno: ottobre → marzo. Estate: aprile → settembre (scelta di Giacomo, 1/12/2026). Conta il giorno di arrivo. */
+const INV_DA = 9;   // mese di inizio dell'inverno (0 = gennaio, 9 = ottobre); l'estate comincia 6 mesi dopo (aprile)
 function stagioneDi(ds){ const y=+ds.slice(0,4), mo=+ds.slice(5,7)-1, inv=(mo-INV_DA+12)%12<6;
   return inv ? {id:`I${mo>=INV_DA?y:y-1}`, inv:true, y:mo>=INV_DA?y:y-1} : {id:`E${y}`, inv:false, y}; }
 function stagioneRange(s){ const da = s.inv ? new Date(s.y,INV_DA,1) : new Date(s.y,INV_DA-6,1); const a=new Date(da.getFullYear(),da.getMonth()+6,0); return [iso(da), iso(a)]; }
