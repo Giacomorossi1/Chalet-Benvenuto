@@ -989,14 +989,15 @@ const pianoW = m => m.piano==='Comune' ? 'PT+PB' : m.piano;
 function testoReport(s){
   const [da,a]=stagioneRange(s), nm=stagioneNome(s);
   const list=S.movs.filter(m=>m.tipo==='Entrata' && m.data && m.data>=da && m.data<=a).sort(byDate);
-  const L=[`🏔️ *Chalet Benvenuto · ${nm.titolo}*`, `_Aggiornato al ${fmtD(today())}_`];
+  const L=[`🏔️ *Chalet Benvenuto – ${nm.titolo}*`, `_Aggiornato al ${fmtD(today())}_`];
   if(!list.length){ L.push('', 'Nessuna prenotazione in questo periodo.'); return {testo:L.join('\n'), n:0}; }
   let mese='';
   for(const m of list){
     const mk=m.data.slice(0,7);
     if(mk!==mese){ mese=mk; L.push('', `*${cap(MESI_L[+mk.slice(5,7)-1].toUpperCase())} ${mk.slice(0,4)}*`); }
     const priv=m.canale==='Uso privato', n=notti(m);
-    L.push(`• ${dateSogg(m)}${n?` (${n} ${n===1?'notte':'notti'})`:''} · ${pianoW(m)} · ${m.descrizione||'Ospite'} · ${priv?'uso privato':eurW(m.importo)}`);
+    /* due righe per prenotazione: date e piano, poi nome e incasso */
+    L.push(`▪️ *${dateSogg(m)}*${n?` (${n} ${n===1?'notte':'notti'})`:''} – ${pianoW(m)}`, `     ${m.descrizione||'Ospite'}: ${priv?'uso privato':eurW(m.importo)}`);
   }
   return {testo:L.join('\n'), n:list.length};
 }
