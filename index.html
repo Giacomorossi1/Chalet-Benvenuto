@@ -994,11 +994,12 @@ function testoReport(s){
   let mese='';
   for(const m of list){
     const mk=m.data.slice(0,7);
-    if(mk!==mese){ mese=mk; L.push('', `*${cap(MESI_L[+mk.slice(5,7)-1].toUpperCase())} ${mk.slice(0,4)}*`); }
+    if(mk!==mese){ mese=mk; if(L[L.length-1]!=='') L.push(''); L.push(`*${MESI_L[+mk.slice(5,7)-1].toUpperCase()} ${mk.slice(0,4)}*`, ''); }
     const priv=m.canale==='Uso privato', n=notti(m);
     /* due righe per prenotazione: date e piano, poi nome e incasso */
-    L.push(`▪️ *${dateSogg(m)}*${n?` (${n} ${n===1?'notte':'notti'})`:''} – ${pianoW(m)}`, `     ${m.descrizione||'Ospite'}: ${priv?'uso privato':eurW(m.importo)}`);
+    L.push(`${dateSogg(m)}${n?` (${n} ${n===1?'notte':'notti'})`:''} – ${pianoW(m)}`, `${m.descrizione||'Ospite'}: ${priv?'uso privato':eurW(m.importo)}`, '');
   }
+  while(L[L.length-1]==='') L.pop();
   return {testo:L.join('\n'), n:list.length};
 }
 function openReport(){
