@@ -846,14 +846,17 @@ function openForm(m, tipo, preset){
   const draw=()=>{
     const ent=d.tipo==='Entrata', pre=d.tipo==='Prelievo', dep=d.tipo==='Deposito';
     if(dep) d.piano='Comune';
+    const pul = !ent && !pre && !dep && d.categoria==='PULIZIE';
+    if(pul) d.piano='Comune';
     const pianoOpts = ent ? [['PT','Piano Terra'],['PB','Piano Balconi'],['Comune','Tutta la casa']] : pre ? [['PT','Piano Terra'],['PB','Piano Balconi']] : [['Comune','Comune'],['PT','Piano Terra'],['PB','Piano Balconi']];
-    const title = ent?(isNew?'Nuova prenotazione':'Prenotazione'):pre?'Prelievo / dividendo':dep?'Caparra da restituire':(isNew?'Nuova spesa':'Spesa');
+    const title = ent?(isNew?'Nuova prenotazione':'Prenotazione'):pre?'Prelievo / dividendo':dep?'Caparra da restituire':pul?'Pagamento alla signora delle pulizie':(isNew?'Nuova spesa':'Spesa');
     const sc0=sh.scrollTop, sc1=sh.firstElementChild?sh.firstElementChild.scrollTop:0;
     sh.innerHTML = `<div class="panel${firstDraw?' anim':''}" role="dialog" aria-modal="true" aria-labelledby="fTitle">
       <div class="sectionhead"><h2 id="fTitle" style="font-size:1.2rem">${title}</h2><button class="btn small" id="fClose">Chiudi</button></div>
       ${ent && !isNew && residuo(m)>0 ? `<div class="banner num"><b>L'ospite deve ancora ${eur(daOspite(m))}</b>${extra(m)?`: ${eur(residuo(m))} di incasso + ${eur(extra(m))} di pulizie e lenzuola`:''}<br>Totale ${eur(r2(+m.importo+extra(m)))}${+m.caparra?` · caparra versata ${eur(Math.min(+m.importo,+m.caparra))}`:''}<br><button class="btn small primary" id="fPaid" style="margin-top:8px">Segna saldo incassato</button></div>`:''}
       ${dep?'<p class="sub" style="margin:0 0 10px">Soldi arrivati sul conto che dovete ridare (es. caparra di chi ha annullato). Non sono un incasso: quando li restituisci, spunta “Già restituita”.</p>':''}
-      <div class="field"${dep?' hidden':''}><span>${pre?'Di quale piano':'Piano'}</span><div class="seg" role="group">${pianoOpts.map(([k,l])=>`<button data-pi="${k}" aria-pressed="${d.piano===k}">${l}</button>`).join('')}</div></div>
+      ${pul?`<p class="sub" style="margin:0 0 10px">L'importo è già quello che le devi${isNew&&d.importo?` (${eur(+d.importo)})`:''}: se le hai dato una cifra diversa correggilo, poi tocca Salva. Il piano non serve: questi soldi non sono una spesa della casa, li hanno già pagati gli ospiti.</p>`:''}
+      <div class="field"${dep||pul?' hidden':''}><span>${pre?'Di quale piano':'Piano'}</span><div class="seg" role="group">${pianoOpts.map(([k,l])=>`<button data-pi="${k}" aria-pressed="${d.piano===k}">${l}</button>`).join('')}</div></div>
       ${ent?`<div class="field"><span>Canale</span><div class="seg" role="group">${CANALI.map(c=>`<button data-c="${c}" aria-pressed="${d.canale===c}">${c==='Uso privato'?'Privato':canL(c)}</button>`).join('')}</div></div>
         <label class="field"><span>Ospite</span><input id="f-desc" value="${esc(d.descrizione)}" placeholder="es. Rossi" autocomplete="off"></label>
         <div class="field"><span>Date del soggiorno</span><div class="rp" id="rp"></div>
@@ -868,7 +871,7 @@ function openForm(m, tipo, preset){
           <label class="toggle" style="align-self:end;padding-bottom:10px"><input id="f-sal" type="checkbox" ${d.saldato?'checked':''}> Saldato tutto</label></div>
         <label class="toggle" id="f-ppulBox" style="margin-bottom:10px"${d.canale==='Uso privato'?'':' hidden'}><input id="f-ppul" type="checkbox" ${d.privPul?'checked':''}> <span id="f-ppulT">Con pulizie (${d.piano==='Comune'?'140':'70'} €, spesa ${d.piano==='Comune'?'comune':'del piano'})</span></label>
         <p class="info num" id="fSaldo"></p>`
-      : `${pre||dep?'':`<label class="field"><span>Categoria</span><select id="f-cat">${[...new Set([...S.cats, d.categoria].filter(Boolean))].map(c=>`<option value="${esc(c)}"${c===d.categoria?' selected':''}>${esc(cap(c))}</option>`).join('')}</select></label>`}
+      : `${pre||dep||pul?'':`<label class="field"><span>Categoria</span><select id="f-cat">${[...new Set([...S.cats, d.categoria].filter(Boolean))].map(c=>`<option value="${esc(c)}"${c===d.categoria?' selected':''}>${esc(cap(c))}</option>`).join('')}</select></label>`}
         <label class="field"><span>Importo €</span><input id="f-imp" class="amount" type="number" inputmode="decimal" step="0.01" value="${d.importo===''||d.importo===null?'':d.importo}" placeholder="0,00"></label>
         <div class="grid2"><label class="field"><span>Data</span><input id="f-data" type="date" value="${esc(d.data)}"></label>
           ${pre?'<span></span>':`<label class="toggle" style="align-self:end;padding-bottom:10px"><input id="f-sal" type="checkbox" ${d.saldato?'checked':''}> ${dep?'Già restituita':'Già pagata'}</label>`}</div>
