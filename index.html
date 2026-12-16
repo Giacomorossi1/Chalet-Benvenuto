@@ -263,11 +263,11 @@ const fmtD = s => s ? `${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(0,4)}` : '—'
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today = () => iso(new Date());
 const addDays = (s,n) => { const d=new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)+n); return iso(d); };
-const cap = s => s ? s.charAt(0)+s.slice(1).toLowerCase() : '';
+const cap = s => s ? (s.charAt(0)+s.slice(1).toLowerCase()).replace(/\badv\b/g,'ADV') : '';
 const r2 = n => Math.round(n*100)/100;
 const CANALI = ['Cash','Booking','Airbnb','Uso privato'];
 const canL = c => c==='Cash' ? 'Diretto' : c;   // 'Cash' = accordo diretto con l'ospite, senza intermediari
-const DEF_CAT = ['BOMBOLE GAS','GASOLIO CALDAIA','LENZUOLA E ASCIUGAMANI','PERSONALE','UTENZE ACQUA','UTENZE LUCE','VARIE','VIAGGI'];
+const DEF_CAT = ['GASOLIO CALDAIA','BOMBOLE GAS','UTENZE LUCE','UTENZE ACQUA','TASSE E CONDOMINIO','MANUTENZIONE E RIPARAZIONI','LAVORI STRAORDINARI','ARREDAMENTO','CASALINGHI E ACCESSORI','LENZUOLA E ASCIUGAMANI','PERSONALE','VIAGGI','VISIBILITÀ E ADV','SPESE BANCARIE','VARIE'];
 const PIANO_L = {PT:'Piano Terra', PB:'Piano Balconi', Comune:'Comune'};
 const VIEW_T = {affitti:'Affitti', costi:'Costi', cassa:'Cassa e utili', impostazioni:'Impostazioni'};
 
