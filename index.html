@@ -124,19 +124,29 @@ section.view{display:flex;flex-direction:column;gap:16px;padding-top:16px}
 .rpg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .rpg .dow{font-size:.66rem;font-weight:700;color:var(--muted);text-align:center;text-transform:uppercase;padding-bottom:2px}
 .rpg button{border:0;background:var(--surface);border-radius:8px;min-height:40px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);padding:0}
-.rpg button.busy{background:repeating-linear-gradient(135deg,var(--surface) 0 5px,color-mix(in srgb,var(--out) 22%,var(--surface)) 5px 9px);color:var(--muted)}
+.rpg button.busy{--righe:repeating-linear-gradient(135deg,var(--surface) 0 5px,color-mix(in srgb,var(--out) 22%,var(--surface)) 5px 9px);background:var(--righe);color:var(--muted)}
+/* mezza casella: a sinistra la mattina (chi parte), a destra il pomeriggio e la notte (chi arriva) */
+.rpg button.busy.parte{background:linear-gradient(90deg,transparent 50%,var(--surface) 50%),var(--righe);color:var(--ink)}
+.rpg button.busy.arriva{background:linear-gradient(90deg,var(--surface) 50%,transparent 50%),var(--righe);color:var(--ink)}
+.rpg button.busy.cambio{background:linear-gradient(90deg,transparent calc(50% - 1.5px),var(--surface) calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px)),var(--righe)}
 .rpg button.in{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
 .rpg button.sel{background:var(--accent);color:var(--surface)}
 .rpg button.td{outline:2px solid var(--wood);outline-offset:-2px}
 .rpg span{min-height:40px}
 .rp .rpnote{font-size:.76rem;color:var(--muted);margin:6px 2px 0}
-.bar{height:17px;border:0;padding:0 4px;font-size:.66rem;font-weight:700;line-height:17px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:clip;color:var(--accent-ink);display:block;width:100%;min-width:0}
+.bar{height:17px;border:0;padding:0 4px;font-size:.66rem;font-weight:700;line-height:17px;text-align:left;color:var(--accent-ink);display:block;width:100%;min-width:0;position:relative}
+/* arrivo e partenza occupano mezza casella; il nome prosegue sulle caselle dopo (--h = mezze caselle disponibili) */
+.lane{display:flex;height:17px}
+.bar.start,.bar.end{width:calc(50% - 1px)}
+.bar.start{margin-left:auto}
+.bar.segue{width:calc(100% + 2px);margin-right:-2px;flex-shrink:0}  /* copre lo spazio tra una casella e l'altra */
+.bar.start.segue{width:calc(50% + 1px)}
+.bar .nm{position:absolute;left:0;top:0;z-index:1;width:calc(var(--h)*100%);padding-left:4px;overflow:hidden;white-space:nowrap;pointer-events:none}
 .bar.PT{background:var(--pt)} .bar.PB{background:var(--pb)}
 .bar.priv{background:repeating-linear-gradient(135deg,var(--c2) 0 4px,color-mix(in srgb,var(--c2) 55%,var(--bg)) 4px 8px)}
 .bar.PT.priv{--c2:var(--pt)} .bar.PB.priv{--c2:var(--pb)}
-.bar.start{border-top-left-radius:6px;border-bottom-left-radius:6px;margin-left:3px;width:calc(100% - 3px)}
+.bar.start{border-top-left-radius:6px;border-bottom-left-radius:6px}
 .bar.end{border-top-right-radius:6px;border-bottom-right-radius:6px}
-.bar.free{background:none;pointer-events:none}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:middle;margin-right:5px}
 
@@ -181,6 +191,7 @@ details.card[open] summary{margin-bottom:8px}
   #v-impostazioni{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
   .cal .day{min-height:96px}
   .bar{height:22px;line-height:22px;font-size:.76rem}
+  .lane{height:22px}
   .cal .day .dn{font-size:.82rem}
   .calhead h2{font-size:1.35rem}
   .big{font-size:2.6rem}
@@ -564,15 +575,19 @@ function calendar(ents){
   const [y,mo]=S.calM;
   const first=new Date(y,mo,1), startDow=(first.getDay()+6)%7, days=new Date(y,mo+1,0).getDate(), t=today();
   const book = ents.filter(m=>m.data&&m.dataFine);
-  const find=(p,ds)=>book.find(m=>(m.piano===p||m.piano==='Comune') && m.data<=ds && ds<m.dataFine);
+  const find=(p,ok)=>book.find(m=>(m.piano===p||m.piano==='Comune') && ok(m));
   let h=['lun','mar','mer','gio','ven','sab','dom'].map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<startDow;i++) h+='<div class="day blank"></div>';
   for(let d=1; d<=days; d++){
     const ds=iso(new Date(y,mo,d)), dow=(startDow+d-1)%7;
-    const bars=['PT','PB'].map(p=>{ const m=find(p,ds); if(!m) return '<span class="bar free"></span>';
-      const start = m.data===ds || dow===0 || d===1; const end = addDays(ds,1)===m.dataFine;
-      const label = start ? esc((m.descrizione||'').split(/[ (]/)[0]) : '';
-      return `<button class="bar ${p}${m.canale==='Uso privato'?' priv':''}${m.data===ds?' start':''}${end?' end':''}" data-id="${esc(m.id)}" title="${esc(PIANO_L[p]+': '+(m.descrizione||'')+' '+fmtD(m.data)+' → '+fmtD(m.dataFine))}">${label}</button>`; }).join('');
+    /* check-in il pomeriggio e check-out la mattina: metà sinistra = chi parte, metà destra = chi arriva (e la notte) */
+    const bar=(p,m,cls)=>{ if(!m) return '';
+      const nome = m.data===ds || dow===0 || d===1;
+      let mezze=cls?1:2;  // spazio per il nome, in mezze caselle, fino a fine soggiorno, settimana o mese
+      if(cls!=='end') for(let k=1; dow+k<7 && d+k<=days; k++){ const x=addDays(ds,k); if(x>m.dataFine) break; mezze+= x===m.dataFine?1:2; }
+      return `<button class="bar ${p}${m.canale==='Uso privato'?' priv':''}${cls?' '+cls:''}${cls!=='end' && dow<6 && d<days?' segue':''}" data-id="${esc(m.id)}" title="${esc(PIANO_L[p]+': '+(m.descrizione||'')+' '+fmtD(m.data)+' → '+fmtD(m.dataFine))}">${nome?`<span class="nm" style="--h:${cls?mezze:mezze/2}">${esc((m.descrizione||'').split(/[ (]/)[0])}</span>`:''}</button>`; };
+    const bars=['PT','PB'].map(p=>{ const tutto=find(p,m=>m.data<ds && ds<m.dataFine);
+      return `<div class="lane">${tutto ? bar(p,tutto,'') : bar(p,find(p,m=>m.data<ds && m.dataFine===ds),'end')+bar(p,find(p,m=>m.data===ds && ds<m.dataFine),'start')}</div>`; }).join('');
     h+=`<div class="day${ds===t?' today':''}"><span class="dn">${d}</span>${bars}</div>`;
   }
   return h;
@@ -601,7 +616,7 @@ function renderAffitti(e,r){
     <div class="card calcard">
       <div class="calhead"><button class="btn small" id="calPrev" aria-label="Mese precedente">‹</button><h2>${MESI_L[mo]} ${y}</h2><button class="btn small" id="calNext" aria-label="Mese successivo">›</button></div>
       <div class="cal">${calendar(ents)}</div>
-      <div class="legend"><span><i style="background:var(--pt)"></i>Piano Terra (riga sopra)</span><span><i style="background:var(--pb)"></i>Piano Balconi (riga sotto)</span><span><i class="bar PT priv" style="display:inline-block;width:14px;height:10px"></i>uso privato</span></div>
+      <div class="legend"><span><i style="background:var(--pt)"></i>Piano Terra (riga sopra)</span><span><i style="background:var(--pb)"></i>Piano Balconi (riga sotto)</span><span><i class="bar PT priv" style="display:inline-block;width:14px;height:10px"></i>uso privato</span><span>Mezza casella: arrivo il pomeriggio, partenza la mattina</span></div>
     </div>
     <button class="btn primary big2" id="addAff">+ Nuova prenotazione</button>
     <button class="btn big2" id="shareRep">Condividi elenco su WhatsApp</button>
@@ -909,18 +924,22 @@ function openForm(m, tipo, preset){
       const rp=()=>{ const el=$('#rp'); if(!el) return; const [y,mo]=d.pkM;
         const first=new Date(y,mo,1), sd=(first.getDay()+6)%7, days=new Date(y,mo+1,0).getDate(), t=today();
         const oth=S.movs.filter(o=>o.tipo==='Entrata' && o.id!==d.id && o.data && o.dataFine && (o.piano===d.piano || o.piano==='Comune' || d.piano==='Comune'));
-        const busy=ds=>oth.some(o=>o.data<=ds && ds<o.dataFine);
+        /* mattina occupata = qualcuno ha dormito la notte prima; notte occupata = qualcuno dorme quella notte */
+        const busy=ds=>{ const matt=oth.some(o=>o.data<ds && ds<=o.dataFine), notte=oth.some(o=>o.data<=ds && ds<o.dataFine);
+          if(!matt && !notte) return '';
+          if(!notte) return 'busy parte '; if(!matt) return 'busy arriva ';
+          return oth.some(o=>o.data<ds && ds<o.dataFine) ? 'busy ' : 'busy cambio '; };
         const lab=s=>s?`${+s.slice(8,10)} ${MESI[+s.slice(5,7)-1]}`:'—';
         let g=['lun','mar','mer','gio','ven','sab','dom'].map(x=>`<div class="dow">${x}</div>`).join('');
         for(let i=0;i<sd;i++) g+='<span></span>';
         for(let k=1;k<=days;k++){ const ds=iso(new Date(y,mo,k));
           const sel = ds===d.data || ds===d.dataFine, inR = d.data && d.dataFine && ds>d.data && ds<d.dataFine;
-          g+=`<button type="button" data-ds="${ds}" class="${busy(ds)?'busy ':''}${sel?'sel ':inR?'in ':''}${ds===t?'td':''}" aria-pressed="${sel}">${k}</button>`; }
+          g+=`<button type="button" data-ds="${ds}" class="${busy(ds)}${sel?'sel ':inR?'in ':''}${ds===t?'td':''}" aria-pressed="${sel}">${k}</button>`; }
         for(let i=sd+days;i<42;i++) g+='<span></span>';
         const step = !d.data || d.dataFine ? 'arr' : 'par';
         el.innerHTML=`<div class="rpsel"><div class="${step==='arr'?'on':''}">Arrivo<b>${lab(d.data)}</b></div><div class="${step==='par'?'on':''}">Partenza<b>${lab(d.dataFine)}</b></div></div>
           <div class="rphead"><button type="button" class="btn small" id="rpPrev" aria-label="Mese precedente">‹</button><b>${MESI_L[mo]} ${y}</b><button type="button" class="btn small" id="rpNext" aria-label="Mese successivo">›</button></div>
-          <div class="rpg">${g}</div><p class="rpnote">${step==='arr'?'Tocca il giorno di arrivo':'Ora tocca il giorno di partenza'} · a righe i giorni già occupati</p>`;
+          <div class="rpg">${g}</div><p class="rpnote">${step==='arr'?'Tocca il giorno di arrivo':'Ora tocca il giorno di partenza'} · a righe le notti già occupate.<br>Righe solo a sinistra: partenza la mattina, notte libera.<br>Righe solo a destra: arrivo il pomeriggio, notte occupata.</p>`;
         const mv=dlt=>{ let m2=mo+dlt, y2=y; if(m2<0){m2=11;y2--;} if(m2>11){m2=0;y2++;} d.pkM=[y2,m2]; rp(); };
         $('#rpPrev').onclick=()=>mv(-1); $('#rpNext').onclick=()=>mv(1);
         el.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{ const ds=b.dataset.ds;
