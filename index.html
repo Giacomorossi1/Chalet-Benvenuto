@@ -277,7 +277,10 @@ const S = { db:null, userId:null, movs:[], eser:{}, cats:DEF_CAT.slice(), cur:nu
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2600); }
 
 /* ---------- regole di calcolo (stesse del file Excel v2) ---------- */
-function fineEs(e){ return addDays(`${+e.inizio.slice(0,4)+1}${e.inizio.slice(4)}`,-1); }
+/* il bilancio chiude il 31 marzo (Giacomo, 21/12/2026): l'esercizio va dal 1/4 al 31/3.
+   Il 2026-27 fa eccezione: è partito il 1/3/2026 e dura 13 mesi, fino al 31/3/2027. */
+const INIZIO_ES = '-04-01', FINE_ES = '-03-31';
+function fineEs(e){ return `${+e.inizio.slice(0,4)+1}${FINE_ES}`; }
 function esId(inizio){ const y=+inizio.slice(0,4); return `${y}-${String(y+1).slice(2)}`; }
 function notti(m){ if(!m.data||!m.dataFine) return 0; return Math.max(0,Math.round((new Date(m.dataFine)-new Date(m.data))/864e5)); }
 const incassato = m => m.tipo!=='Entrata' ? 0 : (m.saldato ? (+m.importo||0) : Math.min(+m.importo||0, +m.caparra||0));
@@ -441,6 +444,8 @@ function normEs(x){ const o={...x, id:String(x.id), chiuso:bool(x.chiuso), cassa
   ['provvGiacomo','provvPapa'].forEach(k=>o[k]=numOrNull(x[k])); if(!o.pulizieDal) delete o.pulizieDal; else o.pulizieDal=String(o.pulizieDal).slice(0,10); return o; }
 function applica(j){
   S.movs=(j.movimenti||[]).map(normMov); S.eser={}; (j.esercizi||[]).forEach(x=>{ const e=normEs(x); S.eser[e.id]=e; });
+  /* l'esercizio dipende dalla data, come quando si salva: così un movimento di marzo 2027 salvato prima del cambio di chiusura conta nel 2026-27. Le caparre da restituire restano dove sono. */
+  S.movs.forEach(m=>{ if(m.data && m.tipo!=='Deposito'){ const f=esForDate(m.data); if(f) m.esercizio=f.id; } });
   if(j.config && Array.isArray(j.config.categorie) && j.config.categorie.length) S.cats=j.config.categorie;
   S.sheetUrl=j.foglio||''; S.got.m=S.got.e=true; S.failed=false; pickCurrent(); render();
 }
@@ -510,7 +515,7 @@ function render(){
   if(!(S.got.m&&S.got.e)){ st.hidden=false; return; }
   if(!S.cur){
     st.hidden=false;
-    st.innerHTML = `<h2 style="margin-bottom:6px">Nessun esercizio ancora</h2>Crea il primo esercizio per iniziare.<br><br><button class="btn primary" id="firstEs">Crea esercizio 1/3 → 28/2</button>`;
+    st.innerHTML = `<h2 style="margin-bottom:6px">Nessun esercizio ancora</h2>Crea il primo esercizio per iniziare.<br><br><button class="btn primary" id="firstEs">Crea esercizio 1/4 → 31/3</button>`;
     $('#firstEs').onclick=createFirstEs; return;
   }
   st.hidden=true;
@@ -806,7 +811,7 @@ function renderImp(e,r){
   cb.onclick=async()=>{
     if(e.chiuso) return;
     if(!cb.dataset.sure){ cb.dataset.sure='1'; cb.textContent='Tocca di nuovo per confermare la chiusura'; return; }
-    const ini=`${+e.inizio.slice(0,4)+1}${e.inizio.slice(4)}`, nid=esId(ini);
+    const ini=addDays(fineEs(e),1), nid=esId(ini);
     if(S.eser[nid]){ toast('L\'esercizio '+nid.replace('-','/')+' esiste già'); return; }
     try{
       await S.db.doc('esercizi/'+nid).set({ inizio:ini, fondoCassa:r2(r.cassaFin), dataFondoCassa:ini, utiliPT:r2(r.utPT), utiliPB:r2(r.utPB),
@@ -818,7 +823,7 @@ function renderImp(e,r){
   };
 }
 function createFirstEs(){
-  const d=new Date(); const y = d.getMonth()<2 ? d.getFullYear()-1 : d.getFullYear(); const ini=`${y}-03-01`;
+  const d=new Date(); const y = d.getMonth()<3 ? d.getFullYear()-1 : d.getFullYear(); const ini=`${y}${INIZIO_ES}`;
   S.db.doc('esercizi/'+esId(ini)).set({inizio:ini,fondoCassa:0,dataFondoCassa:ini,utiliPT:0,utiliPB:0,quotaPT:.5,provvPct:.15,provvPagate:0,cassaReale:null,chiuso:false})
     .then(()=>toast('Esercizio creato')).catch(x=>toast('Non riuscito: '+errMsg(x)));
 }
@@ -826,7 +831,7 @@ function createFirstEs(){
 /* ---------- inserimento / modifica ---------- */
 function esForDate(ds){ return Object.values(S.eser).find(x=>ds>=x.inizio && ds<=fineEs(x)); }
 /* esercizio di una data, anche se non è ancora stato aperto (es. prenotazione dell'anno prossimo) */
-function esIdFor(ds){ const f=esForDate(ds); if(f) return f.id; const c=cur(); const md=(c?c.inizio:'2026-03-01').slice(4); const y=+ds.slice(0,4); return esId(ds>=`${y}${md}`?`${y}${md}`:`${y-1}${md}`); }
+function esIdFor(ds){ const f=esForDate(ds); if(f) return f.id; const y=+ds.slice(0,4); return esId(`${ds>=`${y}${INIZIO_ES}`?y:y-1}${INIZIO_ES}`); }
 function openForm(m, tipo, preset){
   const isNew=!m;
   const d = m ? {...m} : Object.assign({ tipo, data:today(), dataFine:'', piano: tipo==='Uscita'?'Comune':'PT', canale: tipo==='Entrata'?'Cash':'',
