@@ -15,7 +15,7 @@
 const PIN = 'CAMBIAMI';
 
 const COLONNE = {
-  movimenti: ['id','data','dataFine','tipo','piano','canale','categoria','descrizione','importo','caparra','saldato','lenzuola','pulizie','note','esercizio','aggiornato'],
+  movimenti: ['id','data','dataFine','tipo','piano','canale','categoria','descrizione','importo','caparra','saldato','lenzuola','pulizie','note','esercizio','aggiornato','ospiti','cani','persone'],
   esercizi:  ['id','inizio','fondoCassa','dataFondoCassa','utiliPT','utiliPB','quotaPT','provvPct','provvPagate','provvGiacomo','provvPapa','cassaReale','dataCassaReale','chiuso','pulizieDal'],
   config:    ['id','valore']
 };
