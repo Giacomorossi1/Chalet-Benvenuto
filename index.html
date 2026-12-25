@@ -449,11 +449,13 @@ let CONN=null; try{ CONN=JSON.parse(localStorage.getItem('chalet-conn')||'null')
 const numOrNull = v => (v===''||v===null||v===undefined) ? null : +v;
 const bool = v => v===true || v==='TRUE' || v==='true' || v===1;
 function normMov(m){ return { ...m, id:String(m.id), importo:+m.importo||0, caparra:+m.caparra||0, saldato:bool(m.saldato),
-  lenzuola:numOrNull(m.lenzuola), pulizie:numOrNull(m.pulizie), cani:+m.cani||0, persone:+m.persone||0, data:m.data||'', dataFine:m.dataFine||'', note:m.note||'', descrizione:m.descrizione===''?'':String(m.descrizione??''), esercizio:String(m.esercizio) }; }
+  lenzuola:numOrNull(m.lenzuola), pulizie:numOrNull(m.pulizie), cani:+m.cani||0, persone:+m.persone||0, ospiti:+m.ospiti||0, data:m.data||'', dataFine:m.dataFine||'', note:m.note||'', descrizione:m.descrizione===''?'':String(m.descrizione??''), esercizio:String(m.esercizio) }; }
 function normEs(x){ const o={...x, id:String(x.id), chiuso:bool(x.chiuso), cassaReale:numOrNull(x.cassaReale)};
   ['fondoCassa','utiliPT','utiliPB','quotaPT','provvPct','provvPagate'].forEach(k=>o[k]=+x[k]||0);
   ['provvGiacomo','provvPapa'].forEach(k=>o[k]=numOrNull(x[k])); if(!o.pulizieDal) delete o.pulizieDal; else o.pulizieDal=String(o.pulizieDal).slice(0,10); return o; }
 function applica(j){
+  /* se lo script del Foglio è una versione vecchia, questi campi non tornano indietro: vuol dire che non vengono salvati */
+  const riga0=(j.movimenti||[])[0]; S.campiPersi = riga0 ? ['ospiti','cani','persone'].filter(k=>!(k in riga0)) : [];
   S.movs=(j.movimenti||[]).map(normMov); S.eser={}; (j.esercizi||[]).forEach(x=>{ const e=normEs(x); S.eser[e.id]=e; });
   /* l'esercizio dipende dalla data, come quando si salva: così un movimento di marzo 2027 salvato prima del cambio di chiusura conta nel 2026-27. Le caparre da restituire restano dove sono. */
   S.movs.forEach(m=>{ if(m.data && m.tipo!=='Deposito'){ const f=esForDate(m.data); if(f) m.esercizio=f.id; } });
@@ -547,7 +549,7 @@ function rowAffitto(m,e){
   return `<button class="row" data-id="${esc(m.id)}">
     <span class="d num">${dayBox(m.data)}</span>
     <span class="t"><span class="n">${esc(m.descrizione||'Ospite')}</span>
-      <span class="m">${pianoChip(m)}${esc(canL(m.canale)||'—')}${n?` · ${n} ${n===1?'notte':'notti'}`:''}${m.dataFine?` · fino al ${+m.dataFine.slice(8,10)} ${MESI[+m.dataFine.slice(5,7)-1]}`:''}${+m.cani?` · 🐕 ${+m.cani}`:''}${+m.persone?` · lenzuola ${+m.persone} pers.`:''}
+      <span class="m">${pianoChip(m)}${esc(canL(m.canale)||'—')}${n?` · ${n} ${n===1?'notte':'notti'}`:''}${m.dataFine?` · fino al ${+m.dataFine.slice(8,10)} ${MESI[+m.dataFine.slice(5,7)-1]}`:''}${+m.ospiti?` · ${+m.ospiti} ${+m.ospiti===1?'ospite':'ospiti'}`:''}${+m.cani?` · 🐕 ${+m.cani}`:''}${+m.persone?` · lenzuola ${+m.persone} pers.`:''}
       ${residuo(m)>0?`<span class="pill">${+m.caparra&&!m.saldato?`caparra ${eur0(Math.min(+m.importo,+m.caparra))} · `:''}saldo ${eur0(daOspite(m))}${extra(m)?` (di cui ${eur0(extra(m))} pulizie)`:''}</span>`:''}${w?`<span class="pill bad">⚠ ${esc(w)}</span>`:''}</span></span>
     <span class="a num ${priv?'':'in'}">${priv?'privato':eur(totale(m))}</span></button>`;
 }
@@ -853,6 +855,7 @@ function openForm(m, tipo, preset){
      categoria: tipo==='Entrata'?'AFFITTO':(tipo==='Prelievo'?'DIVIDENDO':(tipo==='Deposito'?'CAPARRA':'VARIE')), descrizione: tipo==='Prelievo'?'Prelievo dividendo':'', importo:'', caparra:'', saldato:tipo!=='Entrata'&&tipo!=='Deposito', lenzuola:null, pulizie:null, note:'' }, preset||{});
   if(d.tipo==='Entrata' && isNew && !(preset&&preset.data)) d.data='';
   d.cani = +d.cani||0; d.haCani = d.cani>0;
+  d.ospiti = +d.ospiti||0;
   d.persone = +d.persone||0; d.haLenz = d.persone>0;
   { const b=d.data || (S.calM ? iso(new Date(S.calM[0],S.calM[1],1)) : today()); d.pkM=[+b.slice(0,4), +b.slice(5,7)-1]; }
   if(d.tipo==='Entrata') d.tot = (d.importo===''||d.importo===null||d.importo===undefined) ? '' : totale(d);
@@ -879,6 +882,8 @@ function openForm(m, tipo, preset){
       <div class="field"${dep||pul?' hidden':''}><span>${pre?'Di quale piano':'Piano'}</span><div class="seg" role="group">${pianoOpts.map(([k,l])=>`<button data-pi="${k}" aria-pressed="${d.piano===k}">${l}</button>`).join('')}</div></div>
       ${ent?`<div class="field"><span>Canale</span><div class="seg" role="group">${CANALI.map(c=>`<button data-c="${c}" aria-pressed="${d.canale===c}">${c==='Uso privato'?'Privato':canL(c)}</button>`).join('')}</div></div>
         <label class="field"><span>Ospite</span><input id="f-desc" value="${esc(d.descrizione)}" placeholder="es. Rossi" autocomplete="off"></label>
+        <div class="grid2"><label class="field"><span>Numero di ospiti</span><input id="f-osp" type="number" inputmode="numeric" min="1" step="1" value="${d.ospiti||''}" placeholder="es. 4"></label><span></span></div>
+        ${(S.campiPersi||[]).length?`<p class="err" style="margin:0 0 10px">Numero di ospiti, cani e persone per le lenzuola non vengono ancora salvati: va aggiornato lo script del Foglio Google.</p>`:''}
         <div class="field"><span>Date del soggiorno</span><div class="rp" id="rp"></div>
           <input id="f-data" type="hidden" value="${esc(d.data)}"><input id="f-fine" type="hidden" value="${esc(d.dataFine)}"></div>
         <div class="grid2 optrow"><label class="toggle"><input id="f-hcani" type="checkbox" ${d.haCani?'checked':''}> Ospiti con cani</label>
@@ -901,7 +906,7 @@ function openForm(m, tipo, preset){
       <div class="actions"><button class="btn primary" id="fSave">Salva</button>${isNew?'<span></span>':'<button class="btn danger" id="fDel">Elimina</button>'}</div>
     </div>`;
     const grab=()=>{ d.descrizione=$('#f-desc').value; d.data=$('#f-data').value; if($('#f-fine')) d.dataFine=$('#f-fine').value;
-      if(ent){ d.tot=$('#f-imp').value; d.haCani=$('#f-hcani').checked; d.cani = d.haCani ? (+($('#f-cani')||{}).value||1) : 0;
+      if(ent){ d.tot=$('#f-imp').value; d.ospiti=Math.max(0,Math.round(+$('#f-osp').value||0)); d.haCani=$('#f-hcani').checked; d.cani = d.haCani ? (+($('#f-cani')||{}).value||1) : 0;
         d.haLenz = d.canale!=='Uso privato' && $('#f-hlenz').checked; d.persone = d.haLenz ? Math.max(0,Math.round(+$('#f-pers').value||0)) : 0;  if($('#f-ppul')) d.privPul=$('#f-ppul').checked; if(pulAuto()) d.pulizie=autoPul();
         d.importo = d.canale==='Uso privato' ? 0 : (d.tot==='' ? '' : r2(+d.tot - (+d.pulizie||0) - (+d.lenzuola||0))); if(d.canale==='Uso privato') d.tot=0; }
       else d.importo=$('#f-imp').value;
@@ -977,10 +982,10 @@ function openForm(m, tipo, preset){
         note:d.note.trim(), esercizio: esN };
       if(ent){ out.caparra = d.caparra===''||d.caparra===null||d.caparra===undefined ? 0 : r2(+d.caparra); 
         out.lenzuola = d.lenzuola===''||d.lenzuola===null||d.lenzuola===undefined?null:+d.lenzuola; out.pulizie = d.pulizie===''||d.pulizie===null||d.pulizie===undefined?null:+d.pulizie;
-        out.cani = d.haCani ? (+d.cani||1) : 0; out.persone = d.haLenz ? d.persone : 0;
+        out.cani = d.haCani ? (+d.cani||1) : 0; out.persone = d.haLenz ? d.persone : 0; out.ospiti = d.ospiti;
         if(+d.tot>0 && out.caparra>=+d.tot) out.saldato=true; }
       const b=$('#fSave'); b.disabled=true; b.textContent='Salvo…';
-      try{ await saveMov(isNew?null:m.id,out); close(); toast(esN!==S.cur?'Salvato nell\'esercizio '+esN.replace('-','/'):(isNew?'Salvato':'Modifiche salvate')); }
+      try{ await saveMov(isNew?null:m.id,out); close(); toast((S.campiPersi||[]).some(k=>out[k]>0)?'Salvato, ma senza ospiti, cani e lenzuola: aggiorna lo script del Foglio':esN!==S.cur?'Salvato nell\'esercizio '+esN.replace('-','/'):(isNew?'Salvato':'Modifiche salvate')); }
       catch(x){ b.disabled=false; b.textContent='Salva'; fail('Non salvato: '+errMsg(x)); }
     };
     const del=$('#fDel');
@@ -1177,10 +1182,10 @@ function buildWorkbook(e,r){
   XLSX.utils.book_append_sheet(wb,fin(B,'A1:E35',[3,40,20,20,16],['B1:E1']),'Bilancio');
 
   /* MOVIMENTI (registro completo) */
-  const head=['Data','Data fine','Tipo','Piano','Canale','Categoria','Descrizione / ospite','Importo €','Incassato / pagato','Caparra €','Da saldare €','Notti','€ a notte','Lenzuola €','Pulizie €','Note'];
+  const head=['Data','Data fine','Tipo','Piano','Canale','Categoria','Descrizione / ospite','Importo €','Incassato / pagato','Caparra €','Da saldare €','Notti','€ a notte','Lenzuola €','Pulizie €','Note','Ospiti'];
   const rows=r.M.slice().sort(byDate).map(m=>[xDate(m.data), xDate(m.dataFine), m.tipo, pianoX(m.piano), canL(m.canale)||'', m.categoria||'', m.descrizione||'', +m.importo||0,
-    sinoX(m.saldato), m.tipo==='Entrata'&&+m.caparra?+m.caparra:'', m.tipo==='Entrata'&&residuo(m)?residuo(m):'', notti(m)||'', perNotte(m)?r2(perNotte(m)):'', m.lenzuola??'', m.pulizie??'', m.note||'']);
-  const wm=XLSX.utils.aoa_to_sheet([head,...rows],{cellDates:true,dateNF:DATEF}); wm['!cols']=[12,12,9,7,10,22,34,11,10,10,11,6,9,10,10,40].map(w=>({wch:w}));
+    sinoX(m.saldato), m.tipo==='Entrata'&&+m.caparra?+m.caparra:'', m.tipo==='Entrata'&&residuo(m)?residuo(m):'', notti(m)||'', perNotte(m)?r2(perNotte(m)):'', m.lenzuola??'', m.pulizie??'', m.note||'', m.tipo==='Entrata'&&+m.ospiti?+m.ospiti:'']);
+  const wm=XLSX.utils.aoa_to_sheet([head,...rows],{cellDates:true,dateNF:DATEF}); wm['!cols']=[12,12,9,7,10,22,34,11,10,10,11,6,9,10,10,40,8].map(w=>({wch:w}));
   XLSX.utils.book_append_sheet(wb,wm,'Movimenti');
   return wb;
 }
